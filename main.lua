@@ -28,7 +28,7 @@ local aimKeybind = Enum.KeyCode.Q
 -- 1. ИНТЕРФЕЙС (UI)
 -- ==========================================
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "AdminPanelGui"
+screenGui.Name = "LYNACY"
 screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.DisplayOrder = 9999
@@ -55,7 +55,7 @@ mainFrame.Position = UDim2.new(0.5, -230, 0, 50)
 mainFrame.BackgroundColor3 = Color3.fromRGB(25, 20, 35)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
-mainFrame.Draggable = true 
+mainFrame.Draggable = false 
 mainFrame.ClipsDescendants = true 
 mainFrame.Parent = screenGui
 Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 10)
@@ -77,7 +77,7 @@ Instance.new("UICorner", header).CornerRadius = UDim.new(0, 10)
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -62, 1, 0)
 title.BackgroundTransparency = 1
-title.Text = "Admin ponel"
+title.Text = "LYNACY"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 22
@@ -249,11 +249,12 @@ spinHint.TextSize = 12
 -- Сборка главной
 createSectionLabel(leftColumn, "ESP (Подсветка)", 1)
 local espButton = createButton(leftColumn, "ESP: ВЫКЛ [E]", 2)
-createSectionLabel(leftColumn, "PLAYER OVERLAY", 3)
-local nameTagButton = createButton(leftColumn, "Имена: ВКЛ", 4)
-local healthTagButton = createButton(leftColumn, "Здоровье: ВКЛ", 5)
-local distanceTagButton = createButton(leftColumn, "Дистанция: ВКЛ", 6)
-local espInfoLabel = createSectionLabel(leftColumn, "NEON ESP  •  OUTLINE + TAGS", 7)
+local enemyOnlyButton = createButton(leftColumn, "☠ ТОЛЬКО ВРАГИ: ВЫКЛ", 3)
+createSectionLabel(leftColumn, "PLAYER OVERLAY", 4)
+local nameTagButton = createButton(leftColumn, "Имена: ВКЛ", 5)
+local healthTagButton = createButton(leftColumn, "Здоровье: ВКЛ", 6)
+local distanceTagButton = createButton(leftColumn, "Дистанция: ВКЛ", 7)
+local espInfoLabel = createSectionLabel(leftColumn, "NEON ESP  •  OUTLINE + TAGS", 8)
 espInfoLabel.TextSize = 11
 
 createSectionLabel(rightColumn, "AIM BOT", 1)
@@ -415,63 +416,64 @@ uiStroke.Thickness = 1.5
 uiStroke.Transparency = 0.12
 addGradient(mainFrame, Color3.fromRGB(7, 10, 19), Color3.fromRGB(17, 13, 32), 35)
 
--- Мягкие световые пятна и абстрактные «жидкие» неоновые линии на фоне.
+-- Фоновый слой для луны и звёзд. Он находится за элементами интерфейса.
 local ambient = Instance.new("Frame")
-ambient.Name = "LiquidAmbient"
+ambient.Name = "AmbientBackground"
 ambient.Size = UDim2.fromScale(1, 1)
+ambient.Position = UDim2.fromScale(0, 0)
 ambient.BackgroundTransparency = 1
 ambient.BorderSizePixel = 0
+ambient.ClipsDescendants = true
+ambient.Active = false
 ambient.ZIndex = 0
 ambient.Parent = mainFrame
 
-local ambientBlobData = {
-    {pos = UDim2.new(-0.18, 0, -0.24, 0), size = UDim2.fromOffset(230, 170), color = UI_VIOLET, rot = 25},
-    {pos = UDim2.new(0.70, 0, 0.64, 0), size = UDim2.fromOffset(250, 190), color = UI_CYAN, rot = -25},
-    {pos = UDim2.new(0.38, 0, -0.45, 0), size = UDim2.fromOffset(180, 130), color = currentThemeColor, rot = 65}
-}
-for index, data in ipairs(ambientBlobData) do
-    local blob = Instance.new("Frame")
-    blob.Name = "GlowBlob" .. index
-    blob.AnchorPoint = Vector2.new(0.5, 0.5)
-    blob.Position = data.pos
-    blob.Size = data.size
-    blob.Rotation = data.rot
-    blob.BackgroundColor3 = data.color
-    blob.BackgroundTransparency = 0.91
-    blob.BorderSizePixel = 0
-    blob.ZIndex = 0
-    blob.Parent = ambient
-    addCorner(blob, 100)
-    addStroke(blob, data.color, 2, 0.72)
-    local glowGradient = addGradient(blob, data.color, UI_BG, data.rot)
-    TweenService:Create(blob, TweenInfo.new(7 + index * 1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-        Position = data.pos + UDim2.fromOffset(index % 2 == 0 and -24 or 28, index % 2 == 0 and 22 or -18),
-        Rotation = data.rot + 35
-    }):Play()
-    TweenService:Create(glowGradient, TweenInfo.new(9 + index, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-        Rotation = data.rot + 180
-    }):Play()
-end
-
--- Тонкие светящиеся штрихи создают ощущение живого жидкого фона.
-for i = 1, 7 do
-    local line = Instance.new("Frame")
-    line.Name = "LiquidLight" .. i
-    line.AnchorPoint = Vector2.new(0.5, 0.5)
-    line.Position = UDim2.new((i - 1) / 6, 0, (i % 3) * 0.34 + 0.12, 0)
-    line.Size = UDim2.new(0, 95 + (i % 3) * 45, 0, 2)
-    line.Rotation = (i * 37) % 150 - 75
-    line.BackgroundColor3 = i % 2 == 0 and UI_CYAN or UI_VIOLET
-    line.BackgroundTransparency = 0.78
-    line.BorderSizePixel = 0
-    line.ZIndex = 0
-    line.Parent = ambient
-    addCorner(line, 5)
-    addStroke(line, line.BackgroundColor3, 3, 0.72)
-    TweenService:Create(line, TweenInfo.new(5 + i * 0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-        Position = line.Position + UDim2.fromOffset((i % 2 == 0 and 28 or -28), 12),
-        Rotation = line.Rotation + 28
-    }):Play()
+-- Лунная ночь: большой полумесяц, мерцающие звёзды и мягкое свечение.
+local moonGlow = Instance.new("Frame")
+moonGlow.Name = "MoonGlow"
+moonGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+moonGlow.Position = UDim2.new(0.82, 0, 0.78, 0)
+moonGlow.Size = UDim2.fromOffset(190, 190)
+moonGlow.BackgroundColor3 = Color3.fromRGB(113, 143, 205)
+moonGlow.BackgroundTransparency = 0.94
+moonGlow.BorderSizePixel = 0
+moonGlow.ZIndex = 0
+moonGlow.Parent = ambient
+addCorner(moonGlow, 100)
+addStroke(moonGlow, UI_CYAN, 2, 0.78)
+local moon = Instance.new("TextLabel")
+moon.Name = "MoonCrescent"
+moon.BackgroundTransparency = 1
+moon.AnchorPoint = Vector2.new(0.5, 0.5)
+moon.Position = UDim2.new(0.80, 0, 0.77, 0)
+moon.Size = UDim2.fromOffset(150, 150)
+moon.Text = "☾"
+moon.Font = Enum.Font.Gotham
+moon.TextSize = 142
+moon.TextColor3 = Color3.fromRGB(190, 214, 255)
+moon.TextTransparency = 0.12
+moon.TextStrokeColor3 = UI_CYAN
+moon.TextStrokeTransparency = 0.72
+moon.ZIndex = 0
+moon.Parent = ambient
+TweenService:Create(moon, TweenInfo.new(4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {TextTransparency = 0.32, Rotation = 5}):Play()
+for i = 1, 34 do
+    local star = Instance.new("TextLabel")
+    star.Name = "Star" .. i
+    star.BackgroundTransparency = 1
+    star.AnchorPoint = Vector2.new(0.5, 0.5)
+    local x = ((i * 37) % 97) / 100
+    local y = ((i * 61) % 91) / 100
+    star.Position = UDim2.new(x, 0, y, 0)
+    star.Size = UDim2.fromOffset(i % 5 == 0 and 18 or 11, i % 5 == 0 and 18 or 11)
+    star.Text = i % 4 == 0 and "✦" or "·"
+    star.Font = Enum.Font.GothamBold
+    star.TextSize = i % 5 == 0 and 14 or 12
+    star.TextColor3 = i % 2 == 0 and UI_CYAN or Color3.fromRGB(211, 199, 255)
+    star.TextTransparency = 0.2 + (i % 3) * 0.15
+    star.ZIndex = 0
+    star.Parent = ambient
+    TweenService:Create(star, TweenInfo.new(1.3 + (i % 6) * 0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {TextTransparency = 0.85, TextSize = i % 5 == 0 and 17 or 8}):Play()
 end
 
 header.BackgroundColor3 = UI_PANEL
@@ -489,7 +491,7 @@ headerLine.BackgroundTransparency = 0.18
 headerLine.Parent = header
 addGradient(headerLine, UI_VIOLET, UI_CYAN, 0)
 
-title.Text = "N E B U L A   //   PANEL"
+title.Text = "L Y N A C Y"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.TextStrokeColor3 = UI_CYAN
 title.TextStrokeTransparency = 0.38
@@ -505,6 +507,30 @@ TweenService:Create(title, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.Easing
 resizeGrip.TextColor3 = Color3.fromRGB(255, 255, 255)
 resizeGrip.TextStrokeColor3 = UI_CYAN
 resizeGrip.TextStrokeTransparency = 0.25
+-- Плавное перетаскивание панели за шапку.
+local draggingWindow = false
+local dragStart, frameStart
+local moveTween
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        draggingWindow = true
+        dragStart = UserInputService:GetMouseLocation()
+        frameStart = mainFrame.Position
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if draggingWindow and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = UserInputService:GetMouseLocation() - dragStart
+        local target = UDim2.new(frameStart.X.Scale, frameStart.X.Offset + delta.X, frameStart.Y.Scale, frameStart.Y.Offset + delta.Y)
+        if moveTween then moveTween:Cancel() end
+        moveTween = TweenService:Create(mainFrame, TweenInfo.new(0.075, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = target})
+        moveTween:Play()
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then draggingWindow = false end
+end)
+
 mainPage.Position = UDim2.new(0, 0, 0, 48)
 mainPage.Size = UDim2.new(1, 0, 1, -48)
 settingsPage.Position = UDim2.new(0, 0, 0, 48)
@@ -547,7 +573,7 @@ for _, object in ipairs(mainFrame:GetDescendants()) do
     end
 end
 
-for _, button in ipairs({espButton, nameTagButton, healthTagButton, distanceTagButton, aimButton, aimPartButton, lockTargetButton, wallCheckButton, teamCheckButton, keybindButton, espTagBackgroundButton, backBtn, bhopButton, strafeButton, triggerBotButton, spinToggleButton}) do
+for _, button in ipairs({espButton, enemyOnlyButton, nameTagButton, healthTagButton, distanceTagButton, aimButton, aimPartButton, lockTargetButton, wallCheckButton, teamCheckButton, keybindButton, espTagBackgroundButton, backBtn, bhopButton, strafeButton, triggerBotButton, spinToggleButton}) do
     button.Size = UDim2.new(0.91, 0, 0, 35)
     button.BackgroundColor3 = Color3.fromRGB(22, 30, 49)
     button.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -630,6 +656,44 @@ TweenService:Create(fovGlow, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.Easi
     Transparency = 0.94, Thickness = 8
 }):Play()
 
+-- Компактный HUD с пингом и FPS, показывается когда меню скрыто.
+local statsHud = Instance.new("Frame")
+statsHud.Name = "LynacyStatsHUD"
+statsHud.AnchorPoint = Vector2.new(0.5, 0)
+statsHud.Position = UDim2.new(0.5, 0, 0, 12)
+statsHud.Size = UDim2.fromOffset(230, 34)
+statsHud.BackgroundColor3 = Color3.fromRGB(8, 12, 24)
+statsHud.BackgroundTransparency = 0.12
+statsHud.Visible = false
+statsHud.Parent = screenGui
+addCorner(statsHud, 12)
+local statsStroke = addStroke(statsHud, currentThemeColor, 1.5, 0.12)
+local statsText = Instance.new("TextLabel")
+statsText.BackgroundTransparency = 1
+statsText.Size = UDim2.fromScale(1, 1)
+statsText.Font = Enum.Font.GothamBold
+statsText.TextSize = 13
+statsText.TextColor3 = Color3.fromRGB(235, 244, 255)
+statsText.Text = "☾  PING -- ms     FPS --"
+statsText.Parent = statsHud
+local frameCounter, fpsValue, fpsElapsed = 0, 60, 0
+RunService.RenderStepped:Connect(function(dt)
+    if scriptUnhooked then return end
+    frameCounter += 1
+    fpsElapsed += dt
+    if fpsElapsed >= 0.5 then
+        fpsValue = math.floor(frameCounter / fpsElapsed + 0.5)
+        frameCounter, fpsElapsed = 0, 0
+        local ping = 0
+        pcall(function()
+            local stats = game:GetService("Stats")
+            local item = stats.Network.ServerStatsItem["Data Ping"]
+            ping = math.floor(item:GetValue() + 0.5)
+        end)
+        statsText.Text = string.format("☾  PING %d ms     FPS %d", ping, fpsValue)
+    end
+end)
+
 -- Плавное появление/скрытие панели.
 local menuShown = true
 local expandedMenuSize = mainFrame.Size
@@ -637,6 +701,7 @@ local menuTween
 local function setMenuVisible(visible)
     if menuTween then menuTween:Cancel() end
     if visible then
+        statsHud.Visible = false
         menuShown = true
         mainFrame.Visible = true
         mainFrame.Size = UDim2.fromOffset(expandedMenuSize.X.Offset, 0)
@@ -654,7 +719,7 @@ local function setMenuVisible(visible)
         })
         menuTween:Play()
         menuTween.Completed:Once(function()
-            if not menuShown then mainFrame.Visible = false end
+            if not menuShown then mainFrame.Visible = false; statsHud.Visible = true end
             mainFrame.Size = expandedMenuSize
             mainFrame.BackgroundTransparency = 0.04
         end)
@@ -668,6 +733,7 @@ end
 
 local function updateThemeColor(newColor)
     currentThemeColor = newColor
+    if statsStroke then statsStroke.Color = newColor end
     header.BackgroundColor3 = newColor
     uiStroke.Color = newColor
     fovStroke.Color = newColor
@@ -676,6 +742,7 @@ local function updateThemeColor(newColor)
     smoothFill.BackgroundColor3 = newColor
     
     if espButton.BackgroundColor3 ~= Color3.fromRGB(45, 35, 60) then espButton.BackgroundColor3 = newColor end
+    if enemyOnlyButton.BackgroundColor3 ~= Color3.fromRGB(22, 30, 49) then enemyOnlyButton.BackgroundColor3 = newColor end
     if aimButton.BackgroundColor3 ~= Color3.fromRGB(45, 35, 60) then aimButton.BackgroundColor3 = newColor end
     if lockTargetButton.BackgroundColor3 ~= Color3.fromRGB(45, 35, 60) then lockTargetButton.BackgroundColor3 = newColor end
     if wallCheckButton.BackgroundColor3 ~= Color3.fromRGB(45, 35, 60) then wallCheckButton.BackgroundColor3 = newColor end
@@ -805,6 +872,7 @@ end)
 -- 3. ЛОГИКА ESP И AIM
 -- ==========================================
 local espEnabled = false
+local enemyOnlyESP = false
 local showESPBoxes = true
 local espMaxDistance = 500
 local bhopSpeedMultiplier = 1.5
@@ -878,7 +946,7 @@ local function createESPTag(character)
     if not head or not root or not humanoid then return end
 
     local billboard = Instance.new("BillboardGui")
-    billboard.Name = "NebulaESPTag"
+    billboard.Name = "LynacyESPTag"
     billboard.Adornee = head
     billboard.AlwaysOnTop = true
     billboard.LightInfluence = 0
@@ -955,6 +1023,13 @@ local function toggleESP(character, state)
     if not character or not character:FindFirstChild("HumanoidRootPart") then return end
     if character == player.Character then return end
     local existing = character:FindFirstChild("ESPHighlight")
+    local targetPlayer = Players:GetPlayerFromCharacter(character)
+    local isEnemy = targetPlayer and targetPlayer ~= player and not isSameTeam(targetPlayer)
+    if state and enemyOnlyESP and not isEnemy then
+        if existing then existing:Destroy() end
+        removeESPTag(character)
+        return
+    end
 
     if state then
         if not existing then
@@ -1089,6 +1164,13 @@ Players.PlayerAdded:Connect(trackPlayer)
 Players.PlayerRemoving:Connect(function(leavingPlayer)
     trackedPlayers[leavingPlayer] = nil
     if leavingPlayer.Character then toggleESP(leavingPlayer.Character, false) end
+end)
+
+enemyOnlyButton.MouseButton1Click:Connect(function()
+    enemyOnlyESP = not enemyOnlyESP
+    enemyOnlyButton.Text = enemyOnlyESP and "☠ ТОЛЬКО ВРАГИ: ВКЛ" or "☠ ТОЛЬКО ВРАГИ: ВЫКЛ"
+    enemyOnlyButton.BackgroundColor3 = enemyOnlyESP and currentThemeColor or Color3.fromRGB(22, 30, 49)
+    if espEnabled then updateAllESP() end
 end)
 
 espButton.MouseButton1Click:Connect(function()
@@ -1320,7 +1402,7 @@ RunService.RenderStepped:Connect(function()
             draggingBhopSpeed = false
             draggingTriggerDelay = false
             draggingSpinSpeed = false
-            mainFrame.Draggable = true 
+            mainFrame.Draggable = false 
         end
     end
 
@@ -1393,8 +1475,9 @@ RunService.RenderStepped:Connect(function()
         
         local newWidth = math.max(300, startSize.X / uiScale.Scale + deltaX)
         local newHeight = math.max(200, startSize.Y / uiScale.Scale + deltaY)
-        mainFrame.Size = UDim2.fromOffset(newWidth, newHeight)
-        expandedMenuSize = mainFrame.Size
+        local targetSize = UDim2.fromOffset(newWidth, newHeight)
+        mainFrame.Size = mainFrame.Size:Lerp(targetSize, 0.38)
+        expandedMenuSize = targetSize
     end
 
     -- Аимбот
