@@ -462,18 +462,34 @@ for i = 1, 34 do
     star.Name = "Star" .. i
     star.BackgroundTransparency = 1
     star.AnchorPoint = Vector2.new(0.5, 0.5)
+
     local x = ((i * 37) % 97) / 100
     local y = ((i * 61) % 91) / 100
-    star.Position = UDim2.new(x, 0, y, 0)
-    star.Size = UDim2.fromOffset(i % 5 == 0 and 18 or 11, i % 5 == 0 and 18 or 11)
-    star.Text = i % 4 == 0 and "✦" or "·"
+    local basePosition = UDim2.new(x, 0, y, 0)
+    star.Position = basePosition
+    star.Size = UDim2.fromOffset(10, 10)
+    star.Text = "●"
     star.Font = Enum.Font.GothamBold
-    star.TextSize = i % 5 == 0 and 14 or 12
+    star.TextSize = 6 + (i % 3)
     star.TextColor3 = i % 2 == 0 and UI_CYAN or Color3.fromRGB(211, 199, 255)
-    star.TextTransparency = 0.2 + (i % 3) * 0.15
+    star.TextTransparency = 0.28 + (i % 4) * 0.09
     star.ZIndex = 0
     star.Parent = ambient
-    TweenService:Create(star, TweenInfo.new(1.3 + (i % 6) * 0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {TextTransparency = 0.85, TextSize = i % 5 == 0 and 17 or 8}):Play()
+
+    -- Каждая точка медленно дрейфует и плавно мерцает в своём ритме.
+    local driftTime = 3.8 + (i % 7) * 0.55
+    local driftX = (i % 2 == 0 and 1 or -1) * (3 + (i % 4) * 1.5)
+    local driftY = (i % 3 == 0 and -1 or 1) * (4 + (i % 5))
+    local twinkle = TweenService:Create(
+        star,
+        TweenInfo.new(driftTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+        {
+            Position = UDim2.new(x, driftX, y, driftY),
+            TextTransparency = 0.82,
+            TextSize = 4 + (i % 3)
+        }
+    )
+    twinkle:Play()
 end
 
 header.BackgroundColor3 = UI_PANEL
@@ -611,12 +627,16 @@ for _, bar in ipairs({fovBar, smoothBar, scaleBar, bhopSpeedBar, triggerDelayBar
     bar.BackgroundColor3 = Color3.fromRGB(29, 36, 55)
     bar.BorderSizePixel = 0
     addCorner(bar, 8)
-    addStroke(bar, Color3.fromRGB(93, 111, 153), 1, 0.65)
+    addStroke(bar, currentThemeColor, 1, 0.65)
 end
+local initialSliderBrightColor = currentThemeColor:Lerp(Color3.fromRGB(255, 255, 255), 0.18)
 for _, fill in ipairs({fovFill, smoothFill, scaleFill, bhopSpeedFill, triggerDelayFill, spinSpeedFill}) do
-    fill.BackgroundColor3 = UI_CYAN
+    fill.BackgroundColor3 = currentThemeColor
     addCorner(fill, 8)
-    addGradient(fill, UI_VIOLET, UI_CYAN, 0)
+    addGradient(fill, currentThemeColor, initialSliderBrightColor, 0)
+end
+for _, label in ipairs({fovLabel, smoothLabel, scaleLabel, bhopSpeedLabel, triggerDelayLabel, spinSpeedLabel}) do
+    label.TextColor3 = initialSliderBrightColor
 end
 
 for i, colorButton in ipairs(colorButtons) do
@@ -640,7 +660,7 @@ for _, section in ipairs({leftColumn, rightColumn}) do
     end
 end
 
--- Дополнительное мягкое свечение FOV.
+-- Неоновое кольцо FOV: показывается только при включённом AIM.
 local fovGlow = Instance.new("UIStroke")
 fovGlow.Color = UI_CYAN
 fovGlow.Thickness = 5
@@ -698,7 +718,18 @@ end)
 local menuShown = true
 local expandedMenuSize = mainFrame.Size
 local menuTween
+local touchGui = player:WaitForChild("PlayerGui"):FindFirstChild("TouchGui")
+local touchGuiWasEnabled = touchGui and touchGui.Enabled
 local function setMenuVisible(visible)
+    touchGui = player:WaitForChild("PlayerGui"):FindFirstChild("TouchGui") or touchGui
+    if touchGui then
+        if visible then
+            touchGuiWasEnabled = touchGui.Enabled
+            touchGui.Enabled = false
+        elseif touchGuiWasEnabled ~= nil then
+            touchGui.Enabled = touchGuiWasEnabled
+        end
+    end
     if menuTween then menuTween:Cancel() end
     if visible then
         statsHud.Visible = false
@@ -736,10 +767,24 @@ local function updateThemeColor(newColor)
     if statsStroke then statsStroke.Color = newColor end
     header.BackgroundColor3 = newColor
     uiStroke.Color = newColor
+    -- Все ползунки используют выбранный цвет темы, включая ранее пропущенные.
     fovStroke.Color = newColor
-    scaleFill.BackgroundColor3 = newColor
-    fovFill.BackgroundColor3 = newColor
-    smoothFill.BackgroundColor3 = newColor
+    local sliderBars = {fovBar, smoothBar, scaleBar, bhopSpeedBar, triggerDelayBar, spinSpeedBar}
+    local sliderFills = {fovFill, smoothFill, scaleFill, bhopSpeedFill, triggerDelayFill, spinSpeedFill}
+    local sliderLabels = {fovLabel, smoothLabel, scaleLabel, bhopSpeedLabel, triggerDelayLabel, spinSpeedLabel}
+    local brightThemeColor = newColor:Lerp(Color3.fromRGB(255, 255, 255), 0.18)
+    for _, bar in ipairs(sliderBars) do
+        local trackStroke = bar:FindFirstChildOfClass("UIStroke")
+        if trackStroke then trackStroke.Color = newColor end
+    end
+    for _, fill in ipairs(sliderFills) do
+        fill.BackgroundColor3 = newColor
+        local gradient = fill:FindFirstChildOfClass("UIGradient")
+        if gradient then gradient.Color = ColorSequence.new(newColor, brightThemeColor) end
+    end
+    for _, label in ipairs(sliderLabels) do
+        label.TextColor3 = brightThemeColor
+    end
     
     if espButton.BackgroundColor3 ~= Color3.fromRGB(45, 35, 60) then espButton.BackgroundColor3 = newColor end
     if enemyOnlyButton.BackgroundColor3 ~= Color3.fromRGB(22, 30, 49) then enemyOnlyButton.BackgroundColor3 = newColor end
