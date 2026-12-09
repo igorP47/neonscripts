@@ -457,7 +457,7 @@ moon.TextStrokeTransparency = 0.72
 moon.ZIndex = 0
 moon.Parent = ambient
 TweenService:Create(moon, TweenInfo.new(4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {TextTransparency = 0.32, Rotation = 5}):Play()
-for i = 1, 34 do
+for i = 1, 72 do
     local star = Instance.new("TextLabel")
     star.Name = "Star" .. i
     star.BackgroundTransparency = 1
@@ -720,6 +720,7 @@ local expandedMenuSize = mainFrame.Size
 local menuTween
 local touchGui = player:WaitForChild("PlayerGui"):FindFirstChild("TouchGui")
 local touchGuiWasEnabled = touchGui and touchGui.Enabled
+
 local function setMenuVisible(visible)
     touchGui = player:WaitForChild("PlayerGui"):FindFirstChild("TouchGui") or touchGui
     if touchGui then
@@ -730,6 +731,7 @@ local function setMenuVisible(visible)
             touchGui.Enabled = touchGuiWasEnabled
         end
     end
+
     if menuTween then menuTween:Cancel() end
     if visible then
         statsHud.Visible = false
@@ -756,7 +758,6 @@ local function setMenuVisible(visible)
         end)
     end
 end
-
 
 -- ==========================================
 -- 2. ЛОГИКА НАСТРОЕК
