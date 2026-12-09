@@ -1,3 +1,4 @@
+
 -- LocalScript в StarterPlayerScripts
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -7,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 local camera = Workspace.CurrentCamera
+local scriptUnhooked = false
 
 -- Глобальные настройки
 local currentThemeColor = Color3.fromRGB(138, 43, 226) 
@@ -15,6 +17,7 @@ local espTags = {}
 local showESPNames = true
 local showESPHealth = true
 local showESPDistance = true
+local showESPTagBackground = true
 
 -- ЖЕСТКО ЗАДАННЫЕ КЛАВИШИ
 local menuToggleKey = Enum.KeyCode.RightControl
@@ -28,6 +31,8 @@ local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "AdminPanelGui"
 screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
+screenGui.DisplayOrder = 9999
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.Parent = player:WaitForChild("PlayerGui")
 
 local fovCircle = Instance.new("Frame")
@@ -70,7 +75,7 @@ header.Parent = mainFrame
 Instance.new("UICorner", header).CornerRadius = UDim.new(0, 10)
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -40, 1, 0)
+title.Size = UDim2.new(1, -62, 1, 0)
 title.BackgroundTransparency = 1
 title.Text = "Admin ponel"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -79,12 +84,17 @@ title.TextSize = 22
 title.Parent = header
 
 local settingsBtn = Instance.new("TextButton")
-settingsBtn.Size = UDim2.new(0, 30, 0, 30)
-settingsBtn.Position = UDim2.new(1, -35, 0, 5)
-settingsBtn.BackgroundTransparency = 1
-settingsBtn.Text = "⚙"
+settingsBtn.Name = "SettingsButton"
+settingsBtn.Size = UDim2.fromOffset(42, 34)
+settingsBtn.Position = UDim2.new(1, -50, 0, 7)
+settingsBtn.BackgroundColor3 = Color3.fromRGB(70, 45, 115)
+settingsBtn.BackgroundTransparency = 0
+settingsBtn.Text = "⚙️"
 settingsBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-settingsBtn.TextSize = 24
+settingsBtn.Font = Enum.Font.GothamBold
+settingsBtn.TextSize = 12
+settingsBtn.ZIndex = 5
+Instance.new("UICorner", settingsBtn).CornerRadius = UDim.new(0, 7)
 settingsBtn.Parent = header
 
 local resizeGrip = Instance.new("TextButton")
@@ -103,19 +113,26 @@ mainPage.Position = UDim2.new(0, 0, 0, 40)
 mainPage.BackgroundTransparency = 1
 mainPage.Parent = mainFrame
 
-local leftColumn = Instance.new("Frame")
+local leftColumn = Instance.new("ScrollingFrame")
 leftColumn.Size = UDim2.new(0.5, -15, 1, 0)
 leftColumn.Position = UDim2.new(0, 10, 0, 5)
 leftColumn.BackgroundTransparency = 1
 leftColumn.Parent = mainPage
 
-local rightColumn = Instance.new("Frame")
+local rightColumn = Instance.new("ScrollingFrame")
 rightColumn.Size = UDim2.new(0.5, -15, 1, 0)
 rightColumn.Position = UDim2.new(0.5, 5, 0, 5)
 rightColumn.BackgroundTransparency = 1
 rightColumn.Parent = mainPage
 
 local function setupColumnLayout(column)
+    column.CanvasSize = UDim2.new(0, 0, 0, 0)
+    column.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    column.ScrollingDirection = Enum.ScrollingDirection.Y
+    column.ScrollBarThickness = 4
+    column.ScrollBarImageColor3 = Color3.fromRGB(82, 231, 255)
+    column.Active = true
+    column.ClipsDescendants = true
     local layout = Instance.new("UIListLayout")
     layout.Padding = UDim.new(0, 6)
     layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -126,10 +143,16 @@ setupColumnLayout(leftColumn)
 setupColumnLayout(rightColumn)
 
 -- Страница настроек
-local settingsPage = Instance.new("Frame")
+local settingsPage = Instance.new("ScrollingFrame")
 settingsPage.Size = UDim2.new(1, 0, 1, -40)
 settingsPage.Position = UDim2.new(0, 0, 0, 40)
 settingsPage.BackgroundTransparency = 1
+settingsPage.CanvasSize = UDim2.new(0, 0, 0, 0)
+settingsPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
+settingsPage.ScrollingDirection = Enum.ScrollingDirection.Y
+settingsPage.ScrollBarThickness = 4
+settingsPage.ScrollBarImageColor3 = Color3.fromRGB(82, 231, 255)
+settingsPage.Active = true
 settingsPage.Visible = false 
 settingsPage.Parent = mainFrame
 
@@ -191,6 +214,38 @@ local function createSlider(parent, text, order, defaultValuePercent)
     return bar, fill, lbl
 end
 
+-- Отдельная вкладка SPIN
+local spinPage = Instance.new("ScrollingFrame")
+spinPage.Name = "SpinPage"
+spinPage.Size = UDim2.new(1, 0, 1, -48)
+spinPage.Position = UDim2.new(0, 0, 0, 48)
+spinPage.BackgroundTransparency = 1
+spinPage.CanvasSize = UDim2.new(0, 0, 0, 0)
+spinPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
+spinPage.ScrollingDirection = Enum.ScrollingDirection.Y
+spinPage.ScrollBarThickness = 4
+spinPage.ScrollBarImageColor3 = Color3.fromRGB(82, 231, 255)
+spinPage.Active = true
+spinPage.Visible = false
+spinPage.Parent = mainFrame
+
+local spinLayout = Instance.new("UIListLayout")
+spinLayout.Padding = UDim.new(0, 10)
+spinLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+spinLayout.SortOrder = Enum.SortOrder.LayoutOrder
+spinLayout.Parent = spinPage
+
+local spinPadding = Instance.new("UIPadding")
+spinPadding.PaddingTop = UDim.new(0, 18)
+spinPadding.Parent = spinPage
+
+local spinSection = createSectionLabel(leftColumn, "🌀 SPIN", 8)
+local spinToggleButton = createButton(leftColumn, "SPIN: ВЫКЛ", 9)
+local spinSpeedBar, spinSpeedFill, spinSpeedLabel = createSlider(leftColumn, "Скорость вращения: 8 об/с", 10, 7/29)
+local spinHint = createSectionLabel(leftColumn, "Персонаж продолжает двигаться обычным образом. Скорость вращения настраивается ползунком.", 12)
+spinHint.TextWrapped = true
+spinHint.TextSize = 12
+
 -- Сборка главной
 createSectionLabel(leftColumn, "ESP (Подсветка)", 1)
 local espButton = createButton(leftColumn, "ESP: ВЫКЛ [E]", 2)
@@ -203,13 +258,18 @@ espInfoLabel.TextSize = 11
 
 createSectionLabel(rightColumn, "AIM BOT", 1)
 local aimButton = createButton(rightColumn, "AIM: ВЫКЛ [Q]", 2)
-local aimPartButton = createButton(rightColumn, "Целиться в: Head", 3)
-local lockTargetButton = createButton(rightColumn, "Держать цель: ВЫКЛ", 4)
-local wallCheckButton = createButton(rightColumn, "Сквозь стены: ВЫКЛ", 5)
-local teamCheckButton = createButton(rightColumn, "Team Check: ВКЛ", 6)
+local triggerBotButton = createButton(rightColumn, "TRIGGERBOT: ВЫКЛ", 3)
+local triggerDelayBar, triggerDelayFill, triggerDelayLabel = createSlider(rightColumn, "Задержка до выстрела: 0.15с", 4, 0.2222)
+local aimPartButton = createButton(rightColumn, "Целиться в: Head", 6)
+local lockTargetButton = createButton(rightColumn, "Держать цель: ВЫКЛ", 7)
+local wallCheckButton = createButton(rightColumn, "Сквозь стены: ВЫКЛ", 8)
+local teamCheckButton = createButton(rightColumn, "Team Check: ВКЛ", 9)
 
-local fovBar, fovFill, fovLabel = createSlider(rightColumn, "Размер FOV: 250", 7, 0.5)
-local smoothBar, smoothFill, smoothLabel = createSlider(rightColumn, "Плавность: 0.2", 9, 0.2)
+local fovBar, fovFill, fovLabel = createSlider(rightColumn, "Размер FOV: 250", 10, 0.5)
+local smoothBar, smoothFill, smoothLabel = createSlider(rightColumn, "Плавность: 0.2", 12, 0.2)
+local bhopButton = createButton(rightColumn, "BHOP: ВЫКЛ", 14)
+local strafeButton = createButton(rightColumn, "STRAFE: ВЫКЛ", 15)
+local bhopSpeedBar, bhopSpeedFill, bhopSpeedLabel = createSlider(rightColumn, "Скорость BHOP: 1.5x (до 10x)", 16, 0.0556)
 
 -- Сборка настроек
 local settingsLayout = Instance.new("UIListLayout")
@@ -258,7 +318,7 @@ colorLabel.LayoutOrder = 3
 colorLabel.Parent = settingsPage
 
 local colorFrame = Instance.new("Frame")
-colorFrame.Size = UDim2.new(0.9, 0, 0, 40)
+colorFrame.Size = UDim2.new(0.9, 0, 0, 48)
 colorFrame.BackgroundTransparency = 1
 colorFrame.LayoutOrder = 4
 colorFrame.Parent = settingsPage
@@ -269,26 +329,39 @@ colorLayout.Padding = UDim.new(0, 10)
 colorLayout.Parent = colorFrame
 
 local colors = {
-    {name = "Фиолетовый", color = Color3.fromRGB(138, 43, 226)},
-    {name = "Красный", color = Color3.fromRGB(220, 50, 50)},
-    {name = "Синий", color = Color3.fromRGB(50, 100, 220)},
-    {name = "Зеленый", color = Color3.fromRGB(50, 200, 50)},
-    {name = "Чёрный", color = Color3.fromRGB(20, 20, 20)}
+    {name = "Фиолетовый", icon = "✦", color = Color3.fromRGB(138, 43, 226)},
+    {name = "Красный", icon = "♥", color = Color3.fromRGB(220, 50, 50)},
+    {name = "Синий", icon = "◆", color = Color3.fromRGB(50, 100, 220)},
+    {name = "Зеленый", icon = "❖", color = Color3.fromRGB(50, 200, 50)},
+    {name = "Чёрный", icon = "◉", color = Color3.fromRGB(20, 20, 20)}
 }
 
 local colorButtons = {}
 for i, cData in ipairs(colors) do
     local cBtn = Instance.new("TextButton")
-    cBtn.Size = UDim2.new(0, 40, 0, 40)
+    cBtn.Size = UDim2.new(0, 42, 0, 42)
     cBtn.BackgroundColor3 = cData.color
-    cBtn.Text = ""
+    cBtn.Text = cData.icon
+    cBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    cBtn.TextSize = 21
+    cBtn.Font = Enum.Font.GothamBold
+    cBtn.AutoButtonColor = true
     cBtn.Parent = colorFrame
-    Instance.new("UICorner", cBtn).CornerRadius = UDim.new(1, 0)
+    Instance.new("UICorner", cBtn).CornerRadius = UDim.new(0, 12)
+    local swatchStroke = Instance.new("UIStroke")
+    swatchStroke.Color = Color3.fromRGB(235, 243, 255)
+    swatchStroke.Thickness = 1.5
+    swatchStroke.Transparency = 0.2
+    swatchStroke.Parent = cBtn
     table.insert(colorButtons, cBtn)
 end
 
 local keybindButton = createButton(settingsPage, "Клавиша меню: RightControl", 5)
-local backBtn = createButton(settingsPage, "Назад", 6)
+local espTagBackgroundButton = createButton(settingsPage, "Плашка ника: ВКЛ", 6)
+local backBtn = createButton(settingsPage, "Назад", 7)
+local unhookButton = createButton(settingsPage, "✖  UNHOOK — ВЫЙТИ", 8)
+unhookButton.BackgroundColor3 = Color3.fromRGB(190, 35, 55)
+unhookButton.TextColor3 = Color3.fromRGB(255, 245, 245)
 backBtn.Size = UDim2.new(0.9, 0, 0, 35)
 
 
@@ -334,7 +407,7 @@ end
 mainFrame.ZIndex = 0
 mainFrame.BackgroundColor3 = UI_BG
 mainFrame.BackgroundTransparency = 0.04
-mainFrame.Size = UDim2.fromOffset(570, 430)
+mainFrame.Size = UDim2.fromOffset(570, 470)
 mainFrame.Position = UDim2.new(0.5, -285, 0, 55)
 addCorner(mainFrame, 18)
 uiStroke.Color = UI_VIOLET
@@ -474,7 +547,7 @@ for _, object in ipairs(mainFrame:GetDescendants()) do
     end
 end
 
-for _, button in ipairs({espButton, nameTagButton, healthTagButton, distanceTagButton, aimButton, aimPartButton, lockTargetButton, wallCheckButton, teamCheckButton, keybindButton, backBtn}) do
+for _, button in ipairs({espButton, nameTagButton, healthTagButton, distanceTagButton, aimButton, aimPartButton, lockTargetButton, wallCheckButton, teamCheckButton, keybindButton, espTagBackgroundButton, backBtn, bhopButton, strafeButton, triggerBotButton, spinToggleButton}) do
     button.Size = UDim2.new(0.91, 0, 0, 35)
     button.BackgroundColor3 = Color3.fromRGB(22, 30, 49)
     button.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -501,20 +574,33 @@ for _, button in ipairs({espButton, nameTagButton, healthTagButton, distanceTagB
     end)
 end
 
-for _, bar in ipairs({fovBar, smoothBar, scaleBar}) do
+unhookButton.Size = UDim2.new(0.9, 0, 0, 38)
+unhookButton.BackgroundColor3 = Color3.fromRGB(180, 28, 48)
+unhookButton.TextColor3 = Color3.fromRGB(255, 245, 245)
+unhookButton.TextStrokeTransparency = 0.35
+addGradient(unhookButton, Color3.fromRGB(205, 35, 55), Color3.fromRGB(105, 12, 30), 0)
+addStroke(unhookButton, Color3.fromRGB(255, 95, 115), 1.5, 0.12)
+
+for _, bar in ipairs({fovBar, smoothBar, scaleBar, bhopSpeedBar, triggerDelayBar, spinSpeedBar}) do
     bar.BackgroundColor3 = Color3.fromRGB(29, 36, 55)
     bar.BorderSizePixel = 0
     addCorner(bar, 8)
     addStroke(bar, Color3.fromRGB(93, 111, 153), 1, 0.65)
 end
-for _, fill in ipairs({fovFill, smoothFill, scaleFill}) do
+for _, fill in ipairs({fovFill, smoothFill, scaleFill, bhopSpeedFill, triggerDelayFill, spinSpeedFill}) do
     fill.BackgroundColor3 = UI_CYAN
     addCorner(fill, 8)
     addGradient(fill, UI_VIOLET, UI_CYAN, 0)
 end
 
-for _, colorButton in ipairs(colorButtons) do
-    addStroke(colorButton, Color3.fromRGB(235, 243, 255), 1.5, 0.35)
+for i, colorButton in ipairs(colorButtons) do
+    colorButton.BackgroundColor3 = colors[i].color
+    colorButton.Text = colors[i].icon
+    colorButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    colorButton.TextSize = 21
+    colorButton.TextStrokeTransparency = 0.15
+    colorButton.Size = UDim2.fromOffset(42, 42)
+    addStroke(colorButton, Color3.fromRGB(235, 243, 255), 1.5, 0.2)
 end
 for _, section in ipairs({leftColumn, rightColumn}) do
     for _, child in ipairs(section:GetChildren()) do
@@ -624,9 +710,16 @@ for i, cBtn in ipairs(colorButtons) do
 end
 
 settingsBtn.MouseButton1Click:Connect(function()
-    mainPage.Visible = not mainPage.Visible
-    settingsPage.Visible = not settingsPage.Visible
+    if settingsPage.Visible then
+        settingsPage.Visible = false
+        mainPage.Visible = true
+    else
+        mainPage.Visible = false
+        settingsPage.Visible = true
+    end
 end)
+
+
 
 backBtn.MouseButton1Click:Connect(function()
     settingsPage.Visible = false
@@ -637,6 +730,7 @@ local isAiming = false
 
 -- Обработка ввода
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if scriptUnhooked then return end
     -- ПКМ включает прицеливание; обрабатываем до проверки gameProcessed.
     if input.UserInputType == Enum.UserInputType.MouseButton2 then
         isAiming = true
@@ -650,14 +744,15 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if input.KeyCode == menuToggleKey then
         setMenuVisible(not menuShown)
     elseif input.KeyCode == espKeybind then
-        espButton.MouseButton1Click:Fire() 
+        espButton:Activate() 
     elseif input.KeyCode == aimKeybind then
-        aimButton.MouseButton1Click:Fire() 
+        aimButton:Activate() 
     end
 
 end)
 
 UserInputService.InputEnded:Connect(function(input, gameProcessed)
+    if scriptUnhooked then return end
     if input.UserInputType == Enum.UserInputType.MouseButton2 then 
         isAiming = false 
     end
@@ -668,6 +763,9 @@ local draggingScale = false
 local draggingResize = false
 local draggingFOV = false
 local draggingSmooth = false
+local draggingBhopSpeed = false
+local draggingTriggerDelay = false
+local draggingSpinSpeed = false
 
 scaleBar.MouseButton1Down:Connect(function() 
     draggingScale = true 
@@ -679,6 +777,18 @@ fovBar.MouseButton1Down:Connect(function()
 end)
 smoothBar.MouseButton1Down:Connect(function() 
     draggingSmooth = true 
+    mainFrame.Draggable = false
+end)
+bhopSpeedBar.MouseButton1Down:Connect(function()
+    draggingBhopSpeed = true
+    mainFrame.Draggable = false
+end)
+triggerDelayBar.MouseButton1Down:Connect(function()
+    draggingTriggerDelay = true
+    mainFrame.Draggable = false
+end)
+spinSpeedBar.MouseButton1Down:Connect(function()
+    draggingSpinSpeed = true
     mainFrame.Draggable = false
 end)
 
@@ -695,6 +805,21 @@ end)
 -- 3. ЛОГИКА ESP И AIM
 -- ==========================================
 local espEnabled = false
+local showESPBoxes = true
+local espMaxDistance = 500
+local bhopSpeedMultiplier = 1.5
+local bhopEnabled = false
+local triggerBotEnabled = false
+local triggerDelay = 0.15
+local triggerTargetPlayer = nil
+local triggerTargetSince = 0
+local nextTriggerShot = 0
+local strafeEnabled = false
+local spinEnabled = false
+local spinSpeed = 8
+local spinAngle = 0
+local spinHumanoid = nil
+local spinPreviousAutoRotate = true
 local aimEnabled = false
 isAiming = false
 local ignoreWalls = false
@@ -706,6 +831,14 @@ local currentTargetCharacter = nil
 local aimPartsCycle = {"Head", "Torso", "HumanoidRootPart", "Random"}
 local currentAimPartIndex = 1
 local currentAimPartMode = aimPartsCycle[currentAimPartIndex]
+
+local function isSameTeam(targetPlayer)
+    -- Если Team не назначена хотя бы одному игроку, не считаем их союзниками.
+    return targetPlayer ~= nil
+        and player.Team ~= nil
+        and targetPlayer.Team ~= nil
+        and targetPlayer.Team == player.Team
+end
 
 -- Дополнительные элементы визуального ESP.
 
@@ -750,27 +883,28 @@ local function createESPTag(character)
     billboard.AlwaysOnTop = true
     billboard.LightInfluence = 0
     billboard.MaxDistance = 2500
-    billboard.Size = UDim2.fromOffset(190, 62)
-    billboard.StudsOffset = Vector3.new(0, 2.45, 0)
+    billboard.Size = UDim2.fromOffset(112, 32)
+    billboard.StudsOffset = Vector3.new(0, 2.0, 0)
     billboard.Parent = screenGui
 
     local holder = Instance.new("Frame")
     holder.Name = "Tag"
     holder.Size = UDim2.fromScale(1, 1)
     holder.BackgroundColor3 = Color3.fromRGB(7, 11, 20)
-    holder.BackgroundTransparency = 0.18
+    holder.BackgroundTransparency = showESPTagBackground and 0.18 or 1
     holder.BorderSizePixel = 0
     holder.Parent = billboard
     addCorner(holder, 8)
-    local edge = addStroke(holder, UI_CYAN, 1.2, 0.12)
+    local edge = addStroke(holder, UI_CYAN, 0.8, 0.28)
+    edge.Enabled = showESPTagBackground
 
     local nameLabel = Instance.new("TextLabel")
     nameLabel.Name = "PlayerName"
     nameLabel.BackgroundTransparency = 1
-    nameLabel.Position = UDim2.fromOffset(7, 3)
-    nameLabel.Size = UDim2.new(1, -14, 0, 20)
+    nameLabel.Position = UDim2.fromOffset(3, 0)
+    nameLabel.Size = UDim2.new(1, -6, 0, 13)
     nameLabel.Font = Enum.Font.GothamBold
-    nameLabel.TextSize = 13
+    nameLabel.TextSize = 9
     nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
     nameLabel.TextStrokeColor3 = UI_CYAN
     nameLabel.TextStrokeTransparency = 0.28
@@ -782,10 +916,10 @@ local function createESPTag(character)
     local infoLabel = Instance.new("TextLabel")
     infoLabel.Name = "PlayerInfo"
     infoLabel.BackgroundTransparency = 1
-    infoLabel.Position = UDim2.fromOffset(7, 23)
-    infoLabel.Size = UDim2.new(1, -14, 0, 15)
+    infoLabel.Position = UDim2.fromOffset(3, 13)
+    infoLabel.Size = UDim2.new(1, -6, 0, 10)
     infoLabel.Font = Enum.Font.GothamMedium
-    infoLabel.TextSize = 10
+    infoLabel.TextSize = 8
     infoLabel.TextColor3 = Color3.fromRGB(245, 250, 255)
     infoLabel.TextStrokeColor3 = UI_VIOLET
     infoLabel.TextStrokeTransparency = 0.35
@@ -795,8 +929,8 @@ local function createESPTag(character)
 
     local healthBack = Instance.new("Frame")
     healthBack.Name = "HealthBack"
-    healthBack.Position = UDim2.new(0, 8, 1, -9)
-    healthBack.Size = UDim2.new(1, -16, 0, 4)
+    healthBack.Position = UDim2.new(0, 5, 1, -5)
+    healthBack.Size = UDim2.new(1, -10, 0, 2)
     healthBack.BackgroundColor3 = Color3.fromRGB(38, 45, 61)
     healthBack.BorderSizePixel = 0
     healthBack.Parent = holder
@@ -812,7 +946,7 @@ local function createESPTag(character)
     addGradient(healthFill, UI_CYAN, Color3.fromRGB(100, 255, 185), 0)
 
     espTags[character] = {
-        gui = billboard, name = nameLabel, info = infoLabel,
+        gui = billboard, holder = holder, name = nameLabel, info = infoLabel,
         healthFill = healthFill, edge = edge, humanoid = humanoid, root = root
     }
 end
@@ -866,12 +1000,19 @@ local function refreshESPTagVisibility()
 end
 
 RunService.RenderStepped:Connect(function()
+    if scriptUnhooked then return end
     if not espEnabled then return end
     local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     for character, tag in pairs(espTags) do
         if not character.Parent or not tag.gui.Parent or not tag.humanoid.Parent or not tag.root.Parent then
             removeESPTag(character)
         else
+            local distance = myRoot and (tag.root.Position - myRoot.Position).Magnitude or math.huge
+            local inRange = distance <= espMaxDistance
+            tag.gui.Enabled = inRange
+            local outline = character:FindFirstChild("ESPHighlight")
+            if outline then outline.Enabled = showESPBoxes and inRange end
+
             local health = math.max(0, tag.humanoid.Health)
             local maxHealth = math.max(1, tag.humanoid.MaxHealth)
             local ratio = math.clamp(health / maxHealth, 0, 1)
@@ -886,7 +1027,7 @@ RunService.RenderStepped:Connect(function()
             local info = {}
             if showESPHealth then table.insert(info, string.format("%d HP", math.floor(health))) end
             if showESPDistance and myRoot then
-                table.insert(info, string.format("%d studs", math.floor((tag.root.Position - myRoot.Position).Magnitude)))
+                table.insert(info, string.format("%d studs", math.floor(distance)))
             end
             tag.info.Text = table.concat(info, "  •  ")
             tag.info.Visible = #info > 0
@@ -899,14 +1040,55 @@ end)
 
 local function updateAllESP()
     for _, p in ipairs(Players:GetPlayers()) do
-        if p.Character then toggleESP(p.Character, espEnabled) end
+        if p ~= player and p.Character then
+            toggleESP(p.Character, espEnabled)
+        end
     end
 end
 
-Players.PlayerAdded:Connect(function(newPlayer)
-    newPlayer.CharacterAdded:Connect(function(char)
-        if espEnabled then task.wait(0.5) toggleESP(char, true) end
+-- Подключаем ESP к каждому игроку, включая тех, кто зашёл уже после включения ESP.
+-- Ждём загрузки частей персонажа, потому что CharacterAdded срабатывает раньше их появления.
+local trackedPlayers = {}
+local function trackPlayer(targetPlayer)
+    if scriptUnhooked then return end
+    if targetPlayer == player or trackedPlayers[targetPlayer] then return end
+    trackedPlayers[targetPlayer] = true
+
+    targetPlayer.CharacterAdded:Connect(function(char)
+        task.spawn(function()
+            local deadline = os.clock() + 12
+            repeat
+                if scriptUnhooked or not char.Parent then return end
+                if char:FindFirstChild("Head") and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChildOfClass("Humanoid") then
+                    if espEnabled and targetPlayer.Parent == Players then toggleESP(char, true) end
+                    return
+                end
+                task.wait(0.2)
+            until os.clock() >= deadline
+        end)
     end)
+
+    if targetPlayer.Character and espEnabled then
+        local char = targetPlayer.Character
+        task.spawn(function()
+            local deadline = os.clock() + 12
+            repeat
+                if not char.Parent then return end
+                if char:FindFirstChild("Head") and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChildOfClass("Humanoid") then
+                    if espEnabled then toggleESP(char, true) end
+                    return
+                end
+                task.wait(0.2)
+            until os.clock() >= deadline
+        end)
+    end
+end
+
+for _, existingPlayer in ipairs(Players:GetPlayers()) do trackPlayer(existingPlayer) end
+Players.PlayerAdded:Connect(trackPlayer)
+Players.PlayerRemoving:Connect(function(leavingPlayer)
+    trackedPlayers[leavingPlayer] = nil
+    if leavingPlayer.Character then toggleESP(leavingPlayer.Character, false) end
 end)
 
 espButton.MouseButton1Click:Connect(function()
@@ -932,6 +1114,44 @@ distanceTagButton.MouseButton1Click:Connect(function()
     showESPDistance = not showESPDistance
     distanceTagButton.Text = showESPDistance and "Дистанция: ВКЛ" or "Дистанция: ВЫКЛ"
     refreshESPTagVisibility()
+end)
+
+espTagBackgroundButton.MouseButton1Click:Connect(function()
+    showESPTagBackground = not showESPTagBackground
+    espTagBackgroundButton.Text = showESPTagBackground and "Плашка ника: ВКЛ" or "Плашка ника: ВЫКЛ"
+    for _, tag in pairs(espTags) do
+        if tag.holder and tag.holder.Parent then
+            tag.holder.BackgroundTransparency = showESPTagBackground and 0.18 or 1
+        end
+        if tag.edge then tag.edge.Enabled = showESPTagBackground end
+    end
+end)
+
+bhopButton.MouseButton1Click:Connect(function()
+    bhopEnabled = not bhopEnabled
+    bhopButton.Text = bhopEnabled and "BHOP: ВКЛ" or "BHOP: ВЫКЛ"
+    bhopButton.BackgroundColor3 = bhopEnabled and currentThemeColor or Color3.fromRGB(22, 30, 49)
+end)
+
+strafeButton.MouseButton1Click:Connect(function()
+    strafeEnabled = not strafeEnabled
+    strafeButton.Text = strafeEnabled and "STRAFE: ВКЛ" or "STRAFE: ВЫКЛ"
+    strafeButton.BackgroundColor3 = strafeEnabled and currentThemeColor or Color3.fromRGB(22, 30, 49)
+end)
+
+spinToggleButton.MouseButton1Click:Connect(function()
+    spinEnabled = not spinEnabled
+    spinToggleButton.Text = spinEnabled and "SPIN: ВКЛ" or "SPIN: ВЫКЛ"
+    spinToggleButton.BackgroundColor3 = spinEnabled and currentThemeColor or Color3.fromRGB(22, 30, 49)
+end)
+
+triggerBotButton.MouseButton1Click:Connect(function()
+    triggerBotEnabled = not triggerBotEnabled
+    triggerBotButton.Text = triggerBotEnabled and "TRIGGERBOT: ВКЛ (по прицелу)" or "TRIGGERBOT: ВЫКЛ"
+    triggerBotButton.BackgroundColor3 = triggerBotEnabled and currentThemeColor or Color3.fromRGB(22, 30, 49)
+    triggerTargetPlayer = nil
+    triggerTargetSince = 0
+    nextTriggerShot = 0
 end)
 
 aimButton.MouseButton1Click:Connect(function()
@@ -969,16 +1189,137 @@ teamCheckButton.MouseButton1Click:Connect(function()
     currentTargetCharacter = nil 
 end)
 
+-- BHOP + air-strafe: управление горизонтальной скоростью персонажа.
+RunService.Heartbeat:Connect(function(dt)
+    if scriptUnhooked then return end
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not humanoid or not root or humanoid.Health <= 0 then return end
+
+    local cameraNow = Workspace.CurrentCamera
+    if not cameraNow then return end
+
+    local onGround = humanoid.FloorMaterial ~= Enum.Material.Air
+    local holdingJump = UserInputService:IsKeyDown(Enum.KeyCode.Space)
+    local moveDirection = humanoid.MoveDirection
+
+    if bhopEnabled and holdingJump then
+        if onGround then
+            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+        if moveDirection.Magnitude > 0.05 then
+            local velocity = root.AssemblyLinearVelocity
+            local horizontal = Vector3.new(velocity.X, 0, velocity.Z)
+            local targetSpeed = math.max(humanoid.WalkSpeed, 1) * bhopSpeedMultiplier
+            if horizontal.Magnitude < targetSpeed then
+                local wanted = moveDirection.Unit * targetSpeed
+                local blend = math.clamp(dt * 9, 0, 1)
+                local updated = horizontal:Lerp(wanted, blend)
+                root.AssemblyLinearVelocity = Vector3.new(updated.X, velocity.Y, updated.Z)
+            end
+        end
+    end
+
+    if strafeEnabled and not onGround then
+        local side = 0
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then side = side - 1 end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then side = side + 1 end
+        if side ~= 0 then
+            local velocity = root.AssemblyLinearVelocity
+            local right = cameraNow.CFrame.RightVector
+            local lateral = Vector3.new(right.X, 0, right.Z)
+            if lateral.Magnitude > 0.001 then
+                lateral = lateral.Unit * side
+                local horizontal = Vector3.new(velocity.X, 0, velocity.Z)
+                local updated = horizontal + lateral * (110 * dt)
+                local maxSpeed = math.max(humanoid.WalkSpeed * math.max(3, bhopSpeedMultiplier), 45)
+                if updated.Magnitude > maxSpeed then updated = updated.Unit * maxSpeed end
+                root.AssemblyLinearVelocity = Vector3.new(updated.X, velocity.Y, updated.Z)
+            end
+        end
+    end
+    -- SPIN: вращает персонажа вокруг вертикальной оси, сохраняя скорость и направление движения.
+    if spinEnabled then
+        if spinHumanoid ~= humanoid then
+            if spinHumanoid and spinHumanoid.Parent then
+                spinHumanoid.AutoRotate = spinPreviousAutoRotate
+            end
+            spinHumanoid = humanoid
+            spinPreviousAutoRotate = humanoid.AutoRotate
+            humanoid.AutoRotate = false
+        end
+        spinAngle = (spinAngle + math.rad(360 * spinSpeed) * dt) % (math.pi * 2)
+        root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, spinAngle, 0)
+    elseif spinHumanoid then
+        if spinHumanoid.Parent then
+            spinHumanoid.AutoRotate = spinPreviousAutoRotate
+        end
+        spinHumanoid = nil
+    end
+
+    -- Triggerbot: начинает отсчёт, только когда центр прицела удерживается на враге.
+    -- После заданной задержки выполняет выстрел; смена цели/уход с цели сбрасывает таймер.
+    if triggerBotEnabled then
+        local equippedTool = character:FindFirstChildWhichIsA("Tool")
+        local targetPlayer = nil
+        local now = os.clock()
+        if equippedTool then
+            local viewport = cameraNow.ViewportSize
+            local ray = cameraNow:ViewportPointToRay(viewport.X * 0.5, viewport.Y * 0.5)
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = {character}
+            local hit = Workspace:Raycast(ray.Origin, ray.Direction * 1200, params)
+            if hit then
+                local targetModel = hit.Instance:FindFirstAncestorOfClass("Model")
+                while targetModel and not targetPlayer do
+                    targetPlayer = Players:GetPlayerFromCharacter(targetModel)
+                    if not targetPlayer then
+                        local parent = targetModel.Parent
+                        targetModel = parent and parent:FindFirstAncestorOfClass("Model") or nil
+                    end
+                end
+                local targetHumanoid = targetModel and targetModel:FindFirstChildOfClass("Humanoid")
+                local validEnemy = targetPlayer and targetPlayer ~= player
+                    and targetHumanoid and targetHumanoid.Health > 0
+                    and (not teamCheckEnabled or not isSameTeam(targetPlayer))
+                if not validEnemy then targetPlayer = nil end
+            end
+        end
+
+        if targetPlayer then
+            if triggerTargetPlayer ~= targetPlayer then
+                triggerTargetPlayer = targetPlayer
+                triggerTargetSince = now
+            elseif now - triggerTargetSince >= triggerDelay and now >= nextTriggerShot then
+                pcall(function() equippedTool:Activate() end)
+                nextTriggerShot = now + 0.12
+            end
+        else
+            triggerTargetPlayer = nil
+            triggerTargetSince = 0
+        end
+    else
+        triggerTargetPlayer = nil
+        triggerTargetSince = 0
+    end
+end)
+
 -- ==========================================
 -- 4. ГЛАВНЫЙ ЦИКЛ
 -- ==========================================
 RunService.RenderStepped:Connect(function()
+    if scriptUnhooked then return end
     if not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
-        if draggingScale or draggingResize or draggingFOV or draggingSmooth then
+        if draggingScale or draggingResize or draggingFOV or draggingSmooth or draggingBhopSpeed or draggingTriggerDelay or draggingSpinSpeed then
             draggingScale = false
             draggingResize = false
             draggingFOV = false
             draggingSmooth = false
+            draggingBhopSpeed = false
+            draggingTriggerDelay = false
+            draggingSpinSpeed = false
             mainFrame.Draggable = true 
         end
     end
@@ -1006,6 +1347,33 @@ RunService.RenderStepped:Connect(function()
         aimSmoothness = 1 - percent
         if aimSmoothness < 0.05 then aimSmoothness = 0.05 end
         smoothLabel.Text = string.format("Плавность: %.2f", aimSmoothness)
+    end
+
+    if draggingBhopSpeed then
+        local mouse = UserInputService:GetMouseLocation()
+        local clickX = math.clamp(mouse.X - bhopSpeedBar.AbsolutePosition.X, 0, bhopSpeedBar.AbsoluteSize.X)
+        local percent = clickX / bhopSpeedBar.AbsoluteSize.X
+        bhopSpeedFill.Size = UDim2.new(percent, 0, 1, 0)
+        bhopSpeedMultiplier = 1 + percent * 9
+        bhopSpeedLabel.Text = string.format("Скорость BHOP: %.1fx", bhopSpeedMultiplier)
+    end
+
+    if draggingTriggerDelay then
+        local mouse = UserInputService:GetMouseLocation()
+        local clickX = math.clamp(mouse.X - triggerDelayBar.AbsolutePosition.X, 0, triggerDelayBar.AbsoluteSize.X)
+        local percent = clickX / triggerDelayBar.AbsoluteSize.X
+        triggerDelayFill.Size = UDim2.new(percent, 0, 1, 0)
+        triggerDelay = 0.05 + percent * 0.45
+        triggerDelayLabel.Text = string.format("Задержка TRIGGER: %.2fс", triggerDelay)
+    end
+
+    if draggingSpinSpeed then
+        local mouse = UserInputService:GetMouseLocation()
+        local clickX = math.clamp(mouse.X - spinSpeedBar.AbsolutePosition.X, 0, spinSpeedBar.AbsoluteSize.X)
+        local percent = clickX / spinSpeedBar.AbsoluteSize.X
+        spinSpeedFill.Size = UDim2.new(percent, 0, 1, 0)
+        spinSpeed = 1 + percent * 29
+        spinSpeedLabel.Text = string.format("Скорость вращения: %.1f об/с", spinSpeed)
     end
 
     if draggingScale then
@@ -1043,8 +1411,8 @@ RunService.RenderStepped:Connect(function()
         if char.Humanoid.Health <= 0 then return false end 
         
         local targetPlayer = Players:GetPlayerFromCharacter(char)
-        if targetPlayer and teamCheckEnabled then
-            if targetPlayer.Team == player.Team then return false end
+        if targetPlayer and teamCheckEnabled and isSameTeam(targetPlayer) then
+            return false
         end
         
         local targetPart = getTargetPart(char)
@@ -1111,4 +1479,36 @@ RunService.RenderStepped:Connect(function()
             camera.CFrame = camera.CFrame:Lerp(targetCFrame, 1 - aimSmoothness)
         end
     end
+end)
+
+
+-- Полное отключение интерфейса и логики скрипта.
+unhookButton.MouseButton1Click:Connect(function()
+    if scriptUnhooked then return end
+    scriptUnhooked = true
+    espEnabled = false
+    aimEnabled = false
+    isAiming = false
+    bhopEnabled = false
+    strafeEnabled = false
+    spinEnabled = false
+    if spinHumanoid and spinHumanoid.Parent then
+        spinHumanoid.AutoRotate = spinPreviousAutoRotate
+    end
+    spinHumanoid = nil
+    triggerBotEnabled = false
+    triggerTargetPlayer = nil
+    triggerTargetSince = 0
+    fovCircle.Visible = false
+
+    for character, tag in pairs(espTags) do
+        if tag.gui then tag.gui:Destroy() end
+        espTags[character] = nil
+    end
+    for _, highlight in ipairs(activeHighlights) do
+        if highlight and highlight.Parent then highlight:Destroy() end
+    end
+    table.clear(activeHighlights)
+
+    screenGui:Destroy()
 end)
