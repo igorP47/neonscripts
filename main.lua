@@ -365,6 +365,73 @@ unhookButton.BackgroundColor3 = Color3.fromRGB(190, 35, 55)
 unhookButton.TextColor3 = Color3.fromRGB(255, 245, 245)
 backBtn.Size = UDim2.new(0.9, 0, 0, 35)
 
+-- Система конфигов: имена, сохранение, загрузка и удаление.
+local configSection = createSectionLabel(settingsPage, "CONFIGS  •  СОХРАНЕНИЕ НАСТРОЕК", 9)
+
+local configNameBox = Instance.new("TextBox")
+configNameBox.Name = "ConfigNameBox"
+configNameBox.Size = UDim2.new(0.9, 0, 0, 34)
+configNameBox.BackgroundColor3 = Color3.fromRGB(18, 23, 38)
+configNameBox.BorderSizePixel = 0
+configNameBox.Text = "Мой конфиг"
+configNameBox.PlaceholderText = "Название конфига"
+configNameBox.PlaceholderColor3 = Color3.fromRGB(145, 155, 175)
+configNameBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+configNameBox.Font = Enum.Font.Gotham
+configNameBox.TextSize = 13
+configNameBox.ClearTextOnFocus = false
+configNameBox.LayoutOrder = 10
+configNameBox.Parent = settingsPage
+Instance.new("UICorner", configNameBox).CornerRadius = UDim.new(0, 8)
+local configNameStroke = Instance.new("UIStroke")
+configNameStroke.Color = Color3.fromRGB(160, 104, 255)
+configNameStroke.Transparency = 0.55
+configNameStroke.Thickness = 1
+configNameStroke.Parent = configNameBox
+
+local configSaveButton = createButton(settingsPage, "СОХРАНИТЬ КОНФИГ", 11)
+local configLoadButton = createButton(settingsPage, "ЗАГРУЗИТЬ ВЫБРАННЫЙ", 12)
+local configDeleteButton = createButton(settingsPage, "УДАЛИТЬ ВЫБРАННЫЙ", 13)
+local configRefreshButton = createButton(settingsPage, "ОБНОВИТЬ СПИСОК", 14)
+
+local configList = Instance.new("ScrollingFrame")
+configList.Name = "ConfigList"
+configList.Size = UDim2.new(0.9, 0, 0, 96)
+configList.BackgroundColor3 = Color3.fromRGB(10, 14, 25)
+configList.BackgroundTransparency = 0.08
+configList.BorderSizePixel = 0
+configList.CanvasSize = UDim2.new(0, 0, 0, 0)
+configList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+configList.ScrollingDirection = Enum.ScrollingDirection.Y
+configList.ScrollBarThickness = 3
+configList.ScrollBarImageColor3 = Color3.fromRGB(82, 231, 255)
+configList.LayoutOrder = 15
+configList.Parent = settingsPage
+Instance.new("UICorner", configList).CornerRadius = UDim.new(0, 9)
+local configListPadding = Instance.new("UIPadding")
+configListPadding.PaddingTop = UDim.new(0, 5)
+configListPadding.PaddingBottom = UDim.new(0, 5)
+configListPadding.PaddingLeft = UDim.new(0, 5)
+configListPadding.PaddingRight = UDim.new(0, 5)
+configListPadding.Parent = configList
+local configListLayout = Instance.new("UIListLayout")
+configListLayout.Padding = UDim.new(0, 4)
+configListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+configListLayout.Parent = configList
+
+local configStatusLabel = Instance.new("TextLabel")
+configStatusLabel.Name = "ConfigStatus"
+configStatusLabel.Size = UDim2.new(0.9, 0, 0, 30)
+configStatusLabel.BackgroundTransparency = 1
+configStatusLabel.Text = "Конфиги сохраняются в DataStore игры."
+configStatusLabel.TextColor3 = Color3.fromRGB(180, 205, 235)
+configStatusLabel.Font = Enum.Font.Gotham
+configStatusLabel.TextSize = 11
+configStatusLabel.TextWrapped = true
+configStatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+configStatusLabel.LayoutOrder = 16
+configStatusLabel.Parent = settingsPage
+
 
 -- ==========================================
 -- NEON LIQUID GLASS SKIN (только визуальная часть)
@@ -1316,6 +1383,348 @@ teamCheckButton.MouseButton1Click:Connect(function()
     teamCheckButton.BackgroundColor3 = teamCheckEnabled and currentThemeColor or Color3.fromRGB(45, 35, 60)
     currentTargetCharacter = nil 
 end)
+
+-- ==========================================
+-- CONFIG SYSTEM (серверное сохранение через DataStore)
+-- ==========================================
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local configRemote = ReplicatedStorage:WaitForChild("LYNACYConfigRemote", 10)
+local configRequestBusy = false
+local selectedConfigName = nil
+
+local function setConfigStatus(message, isError)
+    configStatusLabel.Text = message
+    configStatusLabel.TextColor3 = isError
+        and Color3.fromRGB(255, 145, 155)
+        or Color3.fromRGB(160, 235, 205)
+end
+
+local function getCurrentConfig()
+    return {
+        version = 1,
+        theme = {
+            r = currentThemeColor.R,
+            g = currentThemeColor.G,
+            b = currentThemeColor.B
+        },
+        espEnabled = espEnabled,
+        enemyOnlyESP = enemyOnlyESP,
+        showESPBoxes = showESPBoxes,
+        showESPNames = showESPNames,
+        showESPHealth = showESPHealth,
+        showESPDistance = showESPDistance,
+        showESPTagBackground = showESPTagBackground,
+        aimEnabled = aimEnabled,
+        triggerBotEnabled = triggerBotEnabled,
+        ignoreWalls = ignoreWalls,
+        holdTargetEnabled = holdTargetEnabled,
+        teamCheckEnabled = teamCheckEnabled,
+        bhopEnabled = bhopEnabled,
+        strafeEnabled = strafeEnabled,
+        spinEnabled = spinEnabled,
+        fovRadius = fovRadius,
+        aimSmoothness = aimSmoothness,
+        bhopSpeedMultiplier = bhopSpeedMultiplier,
+        triggerDelay = triggerDelay,
+        spinSpeed = spinSpeed,
+        espMaxDistance = espMaxDistance,
+        aimPartMode = currentAimPartMode,
+        uiScale = uiScale.Scale
+    }
+end
+
+local function updateConfigList(names)
+    for _, child in ipairs(configList:GetChildren()) do
+        if child:IsA("TextButton") or child.Name == "EmptyConfigLabel" then
+            child:Destroy()
+        end
+    end
+
+    if #names == 0 then
+        local emptyLabel = Instance.new("TextLabel")
+        emptyLabel.Name = "EmptyConfigLabel"
+        emptyLabel.Size = UDim2.new(1, -6, 0, 26)
+        emptyLabel.LayoutOrder = 1
+        emptyLabel.BackgroundTransparency = 1
+        emptyLabel.Text = "Список конфигов пуст"
+        emptyLabel.TextColor3 = Color3.fromRGB(165, 175, 195)
+        emptyLabel.Font = Enum.Font.Gotham
+        emptyLabel.TextSize = 11
+        emptyLabel.Parent = configList
+        return
+    end
+
+    for index, name in ipairs(names) do
+        local item = Instance.new("TextButton")
+        item.Name = "ConfigItem_" .. tostring(index)
+        item.Size = UDim2.new(1, -6, 0, 27)
+        item.LayoutOrder = index
+        item.BackgroundColor3 = Color3.fromRGB(22, 30, 49)
+        item.BorderSizePixel = 0
+        item.AutoButtonColor = false
+        item.Text = "  " .. name
+        item.TextXAlignment = Enum.TextXAlignment.Left
+        item.TextColor3 = Color3.fromRGB(235, 242, 255)
+        item.Font = Enum.Font.Gotham
+        item.TextSize = 12
+        item.Parent = configList
+        Instance.new("UICorner", item).CornerRadius = UDim.new(0, 6)
+        local itemStroke = Instance.new("UIStroke")
+        itemStroke.Color = UI_VIOLET
+        itemStroke.Transparency = 0.7
+        itemStroke.Thickness = 1
+        itemStroke.Parent = item
+
+        item.MouseButton1Click:Connect(function()
+            configNameBox.Text = name
+            selectedConfigName = name
+            setConfigStatus("Выбран конфиг: " .. name, false)
+        end)
+        item.MouseEnter:Connect(function()
+            item.BackgroundColor3 = Color3.fromRGB(35, 42, 64)
+            itemStroke.Transparency = 0.25
+            itemStroke.Color = UI_CYAN
+        end)
+        item.MouseLeave:Connect(function()
+            item.BackgroundColor3 = Color3.fromRGB(22, 30, 49)
+            itemStroke.Transparency = 0.7
+            itemStroke.Color = UI_VIOLET
+        end)
+    end
+end
+
+local function invokeConfigServer(action, name, config)
+    if not configRemote or not configRemote:IsA("RemoteFunction") then
+        setConfigStatus("Не найден LYNACYConfigRemote. Добавь серверный скрипт из второго файла.", true)
+        return nil
+    end
+    local ok, response = pcall(function()
+        return configRemote:InvokeServer(action, name, config)
+    end)
+    if not ok then
+        setConfigStatus("Ошибка связи с сервером: " .. tostring(response), true)
+        return nil
+    end
+    if type(response) ~= "table" then
+        setConfigStatus("Сервер вернул некорректный ответ.", true)
+        return nil
+    end
+    return response
+end
+
+local function refreshConfigList()
+    if configRequestBusy then return end
+    configRequestBusy = true
+    task.spawn(function()
+        local response = invokeConfigServer("list")
+        if response and response.ok then
+            updateConfigList(response.names or {})
+            setConfigStatus("Найдено конфигов: " .. tostring(#(response.names or {})), false)
+        elseif response then
+            setConfigStatus(response.message or "Не удалось получить список конфигов.", true)
+        end
+        configRequestBusy = false
+    end)
+end
+
+local function setToggleVisual(button, enabled, onText, offText, offColor)
+    button.Text = enabled and onText or offText
+    button.BackgroundColor3 = enabled and currentThemeColor or offColor
+end
+
+local function applyConfig(config)
+    if type(config) ~= "table" then
+        setConfigStatus("Конфиг повреждён или имеет неверный формат.", true)
+        return false
+    end
+
+    local theme = config.theme
+    if type(theme) == "table"
+        and type(theme.r) == "number"
+        and type(theme.g) == "number"
+        and type(theme.b) == "number" then
+        updateThemeColor(Color3.new(
+            math.clamp(theme.r, 0, 1),
+            math.clamp(theme.g, 0, 1),
+            math.clamp(theme.b, 0, 1)
+        ))
+    end
+
+    local function readBool(key, current)
+        if type(config[key]) == "boolean" then return config[key] end
+        return current
+    end
+    local function readNumber(key, current, minimum, maximum)
+        local value = config[key]
+        if type(value) == "number" and value == value then
+            return math.clamp(value, minimum, maximum)
+        end
+        return current
+    end
+
+    espEnabled = readBool("espEnabled", espEnabled)
+    enemyOnlyESP = readBool("enemyOnlyESP", enemyOnlyESP)
+    showESPBoxes = readBool("showESPBoxes", showESPBoxes)
+    showESPNames = readBool("showESPNames", showESPNames)
+    showESPHealth = readBool("showESPHealth", showESPHealth)
+    showESPDistance = readBool("showESPDistance", showESPDistance)
+    showESPTagBackground = readBool("showESPTagBackground", showESPTagBackground)
+    aimEnabled = readBool("aimEnabled", aimEnabled)
+    triggerBotEnabled = readBool("triggerBotEnabled", triggerBotEnabled)
+    ignoreWalls = readBool("ignoreWalls", ignoreWalls)
+    holdTargetEnabled = readBool("holdTargetEnabled", holdTargetEnabled)
+    teamCheckEnabled = readBool("teamCheckEnabled", teamCheckEnabled)
+    bhopEnabled = readBool("bhopEnabled", bhopEnabled)
+    strafeEnabled = readBool("strafeEnabled", strafeEnabled)
+    spinEnabled = readBool("spinEnabled", spinEnabled)
+
+    fovRadius = readNumber("fovRadius", fovRadius, 50, 600)
+    aimSmoothness = readNumber("aimSmoothness", aimSmoothness, 0.05, 1)
+    bhopSpeedMultiplier = readNumber("bhopSpeedMultiplier", bhopSpeedMultiplier, 1, 10)
+    triggerDelay = readNumber("triggerDelay", triggerDelay, 0.05, 0.5)
+    spinSpeed = readNumber("spinSpeed", spinSpeed, 1, 30)
+    espMaxDistance = readNumber("espMaxDistance", espMaxDistance, 50, 5000)
+    uiScale.Scale = readNumber("uiScale", uiScale.Scale, 0.5, 1.5)
+
+    if type(config.aimPartMode) == "string" then
+        for index, mode in ipairs(aimPartsCycle) do
+            if mode == config.aimPartMode then
+                currentAimPartIndex = index
+                currentAimPartMode = mode
+                break
+            end
+        end
+    end
+
+    -- Синхронизируем шкалы и подписи с загруженными значениями.
+    fovFill.Size = UDim2.new((fovRadius - 50) / 550, 0, 1, 0)
+    fovLabel.Text = "Размер FOV: " .. math.floor(fovRadius)
+    smoothFill.Size = UDim2.new(1 - aimSmoothness, 0, 1, 0)
+    smoothLabel.Text = string.format("Плавность: %.2f", aimSmoothness)
+    bhopSpeedFill.Size = UDim2.new((bhopSpeedMultiplier - 1) / 9, 0, 1, 0)
+    bhopSpeedLabel.Text = string.format("Скорость BHOP: %.1fx", bhopSpeedMultiplier)
+    triggerDelayFill.Size = UDim2.new((triggerDelay - 0.05) / 0.45, 0, 1, 0)
+    triggerDelayLabel.Text = string.format("Задержка TRIGGER: %.2fс", triggerDelay)
+    spinSpeedFill.Size = UDim2.new((spinSpeed - 1) / 29, 0, 1, 0)
+    spinSpeedLabel.Text = string.format("Скорость вращения: %.1f об/с", spinSpeed)
+    scaleFill.Size = UDim2.new(uiScale.Scale - 0.5, 0, 1, 0)
+    scaleLabel.Text = "Размер меню: " .. math.floor(uiScale.Scale * 100) .. "%"
+    fovCircle.Size = UDim2.fromOffset(fovRadius * 2, fovRadius * 2)
+    fovCircle.Visible = aimEnabled
+
+    aimButton.Text = aimEnabled and "AIM: ВКЛ [Q]" or "AIM: ВЫКЛ [Q]"
+    aimButton.BackgroundColor3 = aimEnabled and currentThemeColor or Color3.fromRGB(45, 35, 60)
+    espButton.Text = espEnabled and "ESP: ВКЛ [E]" or "ESP: ВЫКЛ [E]"
+    espButton.BackgroundColor3 = espEnabled and currentThemeColor or Color3.fromRGB(45, 35, 60)
+    enemyOnlyButton.Text = enemyOnlyESP and "☠ ТОЛЬКО ВРАГИ: ВКЛ" or "☠ ТОЛЬКО ВРАГИ: ВЫКЛ"
+    enemyOnlyButton.BackgroundColor3 = enemyOnlyESP and currentThemeColor or Color3.fromRGB(22, 30, 49)
+    nameTagButton.Text = showESPNames and "Имена: ВКЛ" or "Имена: ВЫКЛ"
+    healthTagButton.Text = showESPHealth and "Здоровье: ВКЛ" or "Здоровье: ВЫКЛ"
+    distanceTagButton.Text = showESPDistance and "Дистанция: ВКЛ" or "Дистанция: ВЫКЛ"
+    espTagBackgroundButton.Text = showESPTagBackground and "Плашка ника: ВКЛ" or "Плашка ника: ВЫКЛ"
+    setToggleVisual(bhopButton, bhopEnabled, "BHOP: ВКЛ", "BHOP: ВЫКЛ", Color3.fromRGB(22, 30, 49))
+    setToggleVisual(strafeButton, strafeEnabled, "STRAFE: ВКЛ", "STRAFE: ВЫКЛ", Color3.fromRGB(22, 30, 49))
+    setToggleVisual(spinToggleButton, spinEnabled, "SPIN: ВКЛ", "SPIN: ВЫКЛ", Color3.fromRGB(22, 30, 49))
+    setToggleVisual(triggerBotButton, triggerBotEnabled, "TRIGGERBOT: ВКЛ (по прицелу)", "TRIGGERBOT: ВЫКЛ", Color3.fromRGB(22, 30, 49))
+    setToggleVisual(wallCheckButton, ignoreWalls, "Сквозь стены: ВКЛ", "Сквозь стены: ВЫКЛ", Color3.fromRGB(45, 35, 60))
+    setToggleVisual(lockTargetButton, holdTargetEnabled, "Держать цель: ВКЛ", "Держать цель: ВЫКЛ", Color3.fromRGB(45, 35, 60))
+    setToggleVisual(teamCheckButton, teamCheckEnabled, "Team Check: ВКЛ", "Team Check: ВЫКЛ", Color3.fromRGB(45, 35, 60))
+    aimPartButton.Text = "Целиться в: " .. currentAimPartMode
+
+    currentTargetCharacter = nil
+    triggerTargetPlayer = nil
+    triggerTargetSince = 0
+    nextTriggerShot = 0
+    updateAllESP()
+    refreshESPTagVisibility()
+    for _, tag in pairs(espTags) do
+        if tag.holder and tag.holder.Parent then
+            tag.holder.BackgroundTransparency = showESPTagBackground and 0.18 or 1
+        end
+        if tag.edge then tag.edge.Enabled = showESPTagBackground end
+    end
+    return true
+end
+
+configSaveButton.MouseButton1Click:Connect(function()
+    if configRequestBusy then return end
+    local name = string.gsub(configNameBox.Text or "", "^%s*(.-)%s*$", "%1")
+    if name == "" then
+        setConfigStatus("Введи название конфига.", true)
+        return
+    end
+    configRequestBusy = true
+    task.spawn(function()
+        setConfigStatus("Сохраняю конфиг...", false)
+        local response = invokeConfigServer("save", name, getCurrentConfig())
+        if response and response.ok then
+            selectedConfigName = name
+            setConfigStatus("Конфиг «" .. name .. "» сохранён.", false)
+        elseif response then
+            setConfigStatus(response.message or "Не удалось сохранить конфиг.", true)
+        end
+        configRequestBusy = false
+        if response and response.ok then
+            refreshConfigList()
+        end
+    end)
+end)
+
+configLoadButton.MouseButton1Click:Connect(function()
+    if configRequestBusy then return end
+    local name = selectedConfigName or string.gsub(configNameBox.Text or "", "^%s*(.-)%s*$", "%1")
+    if name == "" then
+        setConfigStatus("Выбери конфиг из списка или введи его название.", true)
+        return
+    end
+    configRequestBusy = true
+    task.spawn(function()
+        setConfigStatus("Загружаю конфиг...", false)
+        local response = invokeConfigServer("load", name)
+        if response and response.ok and applyConfig(response.config) then
+            selectedConfigName = name
+            configNameBox.Text = name
+            setConfigStatus("Конфиг «" .. name .. "» загружен.", false)
+        elseif response then
+            setConfigStatus(response.message or "Не удалось загрузить конфиг.", true)
+        end
+        configRequestBusy = false
+    end)
+end)
+
+configDeleteButton.MouseButton1Click:Connect(function()
+    if configRequestBusy then return end
+    local name = selectedConfigName or string.gsub(configNameBox.Text or "", "^%s*(.-)%s*$", "%1")
+    if name == "" then
+        setConfigStatus("Выбери конфиг, который нужно удалить.", true)
+        return
+    end
+    configRequestBusy = true
+    task.spawn(function()
+        setConfigStatus("Удаляю конфиг...", false)
+        local response = invokeConfigServer("delete", name)
+        if response and response.ok then
+            selectedConfigName = nil
+            updateConfigList(response.names or {})
+            if response.deleted then
+                setConfigStatus("Конфиг «" .. name .. "» удалён.", false)
+            else
+                setConfigStatus("Конфиг «" .. name .. "» не найден.", true)
+            end
+        elseif response then
+            setConfigStatus(response.message or "Не удалось удалить конфиг.", true)
+        end
+        configRequestBusy = false
+    end)
+end)
+
+configRefreshButton.MouseButton1Click:Connect(refreshConfigList)
+configNameBox:GetPropertyChangedSignal("Text"):Connect(function()
+    if selectedConfigName and configNameBox.Text ~= selectedConfigName then
+        selectedConfigName = nil
+    end
+end)
+task.delay(1, refreshConfigList)
 
 -- BHOP + air-strafe: управление горизонтальной скоростью персонажа.
 RunService.Heartbeat:Connect(function(dt)
